@@ -1,0 +1,1798 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIMULASI CAT CPNS - Sistem Seleksi Terpadu</title>
+
+  <!-- PWA Manifest Data URI -->
+  <link rel="manifest" href="data:application/manifest+json;utf8,%7B%22name%22%3A%22Simulasi%20CAT%20CPNS%22%2C%22short_name%22%3A%22CAT%20CPNS%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23F1F5F9%22%2C%22theme_color%22%3A%22%231E4079%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%253E%253Ccircle%20cx%3D%2750%27%20cy%3D%2750%27%20r%3D%2748%27%20fill%3D%27%25231E4079%27%2F%253E%253Ctext%20x%3D%2750%27%20y%3D%2758%27%20font-family%3D%27Arial%27%20font-size%3D%2732%27%20font-weight%3D%27bold%27%20fill%3D%27white%27%20text-anchor%3D%27middle%27%253ECAT%253C%2Ftext%253E%253C%2Fsvg%253E%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D" />
+  <meta name="theme-color" content="#1E4079" />
+
+  <!-- Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            bknNavy: '#1E4079',
+            bknNavyDark: '#16315E',
+            bknBlue: '#007BFF',
+            bknGreen: '#28A745',
+            bknAmber: '#FFC107',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Mammoth.js untuk Import Word (.docx) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+
+  <!-- PDF.js untuk Import PDF (.pdf) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+  </script>
+
+  <style>
+    /* Reset full-page overlay agar aman untuk Blogger / Embed */
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #F1F5F9;
+      color: #1E293B;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    #cat-app-root {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background-color: #F1F5F9;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Glassmorphism halus untuk header/bottom nav */
+    .glass-nav {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    /* Scrollbar rapi */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #F1F5F9; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+    /* Transisi fade sederhana */
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Media Queries untuk tata letak Sidebar (Desktop) & Bottom Nav (Mobile) */
+    @media (min-width: 1024px) {
+      .app-sidebar { display: flex !important; }
+      .app-bottom-nav { display: none !important; }
+      .app-main-with-sidebar { margin-left: 256px; }
+    }
+    @media (max-width: 1023px) {
+      .app-sidebar { display: none !important; }
+      .app-bottom-nav { display: flex !important; }
+      .app-main-with-sidebar { margin-left: 0; padding-bottom: 84px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="cat-app-root"></div>
+
+  <!-- Custom Modal / Toast Container (Pengganti alert/confirm) -->
+  <div id="modal-root" class="fixed inset-0 z-[100000] hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"></div>
+  <div id="toast-root" class="fixed top-4 right-4 z-[100001] flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <script type="module">
+    // =========================================================================
+    // KONFIGURASI APLIKASI (WAJIB DIUBAH SAAT DEPLOY PRODUKSI)
+    // =========================================================================
+    const IS_PREVIEW = false; // Ubah menjadi false SAAT DEPLOY / PUBLISH agar terhubung murni ke Firebase tanpa data dummy
+
+    // PASTE FIREBASE CONFIG ANDA DI SINI
+    const firebaseConfig = {
+      apiKey: "AIzaSyBqt9ZrGysuyUwLw0gzEI0Ens6FRJGzShQ",
+  authDomain: "master-cat-cpns.firebaseapp.com",
+  projectId: "master-cat-cpns",
+  storageBucket: "master-cat-cpns.firebasestorage.app",
+  messagingSenderId: "725957399640",
+  appId: "1:725957399640:web:50754ac4371bcb2479262d"
+};
+
+    // =========================================================================
+    // IMPORT FIREBASE MODULES (Hanya dijalankan saat IS_PREVIEW === false)
+    // =========================================================================
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      getDocs,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      query,
+      where
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // REGISTRASI SERVICE WORKER DINAMIS (PWA 1-FILE)
+    // =========================================================================
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      try {
+        const swCode = `
+          const CACHE_NAME = 'cat-cpns-v1';
+          self.addEventListener('install', (e) => self.skipWaiting());
+          self.addEventListener('activate', (e) => e.waitUntil(clients.claim()));
+          self.addEventListener('fetch', (e) => {
+            e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+          });
+        `;
+        const blob = new Blob([swCode], { type: 'application/javascript' });
+        const swUrl = URL.createObjectURL(blob);
+        navigator.serviceWorker.register(swUrl).catch(() => {});
+      } catch (err) {}
+    }
+
+    // =========================================================================
+    // INISIALISASI FIREBASE (STRICT DUAL-MODE)
+    // =========================================================================
+    let fbApp = null;
+    let fbAuth = null;
+    let fbDb = null;
+
+    if (!IS_PREVIEW) {
+      fbApp = initializeApp(firebaseConfig);
+      fbAuth = getAuth(fbApp);
+      fbDb = getFirestore(fbApp);
+    }
+
+    // =========================================================================
+    // STATE APLIKASI (ZERO LOCALSTORAGE / ZERO SESSIONSTORAGE)
+    // =========================================================================
+    const state = {
+      role: null, // 'admin' | 'user' | null
+      currentUser: null,
+      activeView: 'login',
+      loginTab: 'user',
+      loading: false,
+
+      packages: [],
+      questions: [],
+      users: [],
+      results: [],
+      studyMaterials: [],
+
+      selectedPackageId: null,
+      examQuestions: [],
+      examIndex: 0,
+      examAnswers: {},
+      examDoubtful: {},
+      examTimeLeft: 0,
+      examTimerHandle: null,
+      lastResult: null,
+
+      adminSelectedPackageId: null,
+      importedPreviewQuestions: [],
+      userBankPackageId: null
+    };
+
+    // Data Dummy Minimal (HANYA dimuat saat IS_PREVIEW === true)
+    function loadPreviewDummyData() {
+      if (!IS_PREVIEW) return;
+      state.packages = [
+        {
+          id: 'pkg-skd-1',
+          title: 'Simulasi CAT Seleksi Kompetensi Dasar (SKD) CPNS',
+          description: 'Simulasi CAT prediksi SKD CPNS lengkap mencakup TWK, TIU, dan TKP sesuai standar terbaru.',
+          durationMinutes: 100,
+          passingGradeTotal: 311,
+          passingTWK: 65,
+          passingTIU: 80,
+          passingTKP: 166,
+          isActive: true,
+          createdAt: new Date().toISOString()
+        }
+      ];
+
+      state.questions = [
+        {
+          id: 'q-1',
+          packageId: 'pkg-skd-1',
+          category: 'TWK',
+          questionText: 'Pancasila sebagai dasar negara Republik Indonesia secara resmi disahkan oleh PPKI pada tanggal...',
+          options: { A: '1 Juni 1945', B: '22 Juni 1945', C: '17 Agustus 1945', D: '18 Agustus 1945', E: '29 Mei 1945' },
+          correctAnswer: 'D',
+          scores: { A: 0, B: 0, C: 0, D: 5, E: 0 },
+          explanation: 'PPKI mengesahkan UUD 1945 beserta Pembukaannya yang memuat Pancasila pada tanggal 18 Agustus 1945.',
+          order: 1
+        },
+        {
+          id: 'q-2',
+          packageId: 'pkg-skd-1',
+          category: 'TKP',
+          questionText: 'Saat Anda sedang fokus menyelesaikan laporan penting yang harus diserahkan sore ini, seorang rekan meminta bantuan untuk memperbaiki komputernya yang bermasalah. Sikap Anda adalah...',
+          options: {
+            A: 'Langsung meninggalkan laporan untuk membantu rekan tersebut sampai selesai.',
+            B: 'Menolak dengan tegas karena sedang sangat sibuk.',
+            C: 'Menyelesaikan bagian laporan yang mendesak terlebih dahulu, lalu segera membantu rekan atau mengarahkannya ke tim IT.',
+            D: 'Menyarankan rekan meminta bantuan orang lain tanpa melihat masalahnya.',
+            E: 'Mengabaikan permintaan tersebut sampai laporan selesai besok.'
+          },
+          correctAnswer: '',
+          scores: { A: 2, B: 1, C: 5, D: 3, E: 1 },
+          explanation: 'Pilihan C menunjukkan keseimbangan antara tanggung jawab utama (profesionalisme) dan kepedulian membantu rekan kerja (jejaring kerja).',
+          order: 2
+        }
+      ];
+
+      state.users = [
+        {
+          id: 'user-demo-1',
+          fullName: 'RAMADHAN LABA OLA',
+          username: 'peserta01',
+          password: '123',
+          status: 'aktif',
+          allowedPackages: ['pkg-skd-1'],
+          createdAt: new Date().toISOString()
+        }
+      ];
+
+      state.results = [
+        {
+          id: 'res-demo-1',
+          userId: 'user-demo-1',
+          userName: 'RAMADHAN LABA OLA',
+          packageId: 'pkg-skd-1',
+          packageTitle: 'Simulasi CAT Seleksi Kompetensi Dasar (SKD) CPNS',
+          scoreTWK: 95,
+          scoreTIU: 110,
+          scoreTKP: 185,
+          totalScore: 390,
+          isPassed: true,
+          answers: {},
+          submittedAt: new Date().toISOString()
+        }
+      ];
+
+      state.studyMaterials = [
+        {
+          id: 'pdf-demo-1',
+          title: 'Bank Soal & Pembahasan SKD CPNS 2026 (Contoh PDF)',
+          description: 'Modul PDF prediksi lengkap TWK, TIU, dan TKP siap dibaca atau diunduh.',
+          fileName: 'contoh-bank-soal-skd.pdf',
+          fileUrl: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
+          createdAt: new Date().toISOString()
+        }
+      ];
+    }
+
+    if (IS_PREVIEW) {
+      loadPreviewDummyData();
+    }
+
+    // =========================================================================
+    // UTILITAS UI
+    // =========================================================================
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'info') {
+      const root = document.getElementById('toast-root');
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-700',
+        error: 'bg-red-600 text-white border-red-700',
+        warning: 'bg-amber-400 text-slate-900 border-amber-500',
+        info: 'bg-bknNavy text-white border-bknNavyDark'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-lg shadow-lg border text-sm font-medium flex items-center justify-between gap-3 fade-in ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${esc(message)}</span><button class="opacity-80 hover:opacity-100 font-bold" onclick="this.parentElement.remove()">×</button>`;
+      root.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    function showConfirmModal(title, message, onConfirm, confirmLabel = 'Ya, Lanjutkan', confirmClass = 'bg-bknGreen hover:bg-emerald-700 text-white') {
+      const root = document.getElementById('modal-root');
+      root.classList.remove('hidden');
+      root.classList.add('flex');
+      root.innerHTML = `
+        <div class="bg-white rounded-lg shadow-xl max-w-md w-full overflow-hidden border border-slate-200 fade-in">
+          <div class="bg-bknNavy text-white px-5 py-3 font-semibold flex items-center gap-2">
+            <i data-lucide="help-circle" class="w-5 h-5"></i>
+            <span>${esc(title)}</span>
+          </div>
+          <div class="p-5 text-sm text-slate-700 leading-relaxed">${esc(message)}</div>
+          <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+            <button id="modal-cancel-btn" class="px-4 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-sm font-medium">Batal</button>
+            <button id="modal-ok-btn" class="px-4 py-2 rounded-lg text-sm font-semibold ${confirmClass}">${esc(confirmLabel)}</button>
+          </div>
+        </div>
+      `;
+      if (window.lucide) lucide.createIcons();
+      document.getElementById('modal-cancel-btn').onclick = closeModal;
+      document.getElementById('modal-ok-btn').onclick = () => {
+        closeModal();
+        onConfirm();
+      };
+    }
+
+    function closeModal() {
+      const root = document.getElementById('modal-root');
+      root.classList.add('hidden');
+      root.classList.remove('flex');
+      root.innerHTML = '';
+    }
+
+    function formatTimer(totalSec) {
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${pad(h)}:${pad(m)}:${pad(s)}`;
+    }
+
+    function formatDateID(iso) {
+      if (!iso) return '-';
+      try {
+        return new Date(iso).toLocaleDateString('id-ID', {
+          day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+      } catch {
+        return iso;
+      }
+    }
+
+    // =========================================================================
+    // OPERASI DATABASE FIRESTORE
+    // =========================================================================
+    async function loadAllDataFromFirestore() {
+      if (IS_PREVIEW) return;
+      state.loading = true;
+      render();
+      try {
+        const [pkgSnap, qSnap, resSnap, matSnap] = await Promise.all([
+          getDocs(collection(fbDb, 'packages')),
+          getDocs(collection(fbDb, 'questions')),
+          getDocs(collection(fbDb, 'results')),
+          getDocs(collection(fbDb, 'studyMaterials'))
+        ]);
+        state.packages = pkgSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        state.questions = qSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        state.results = resSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        state.studyMaterials = matSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+        if (state.role === 'admin') {
+          const uSnap = await getDocs(collection(fbDb, 'users'));
+          state.users = uSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        }
+      } catch (err) {
+        console.error('Firestore load error:', err);
+        showToast('Gagal memuat data dari Firebase Firestore: ' + err.message, 'error');
+      } finally {
+        state.loading = false;
+        render();
+      }
+    }
+
+    // =========================================================================
+    // PARSER SOAL DARI WORD (.docx) & PDF (.pdf)
+    // =========================================================================
+    function parseRawQuestionsText(rawText, packageId) {
+      const normalized = rawText.replace(/\r/g, '\n');
+      const blocks = normalized.split(/(?=\n\s*\d+[\.\)]\s+)/g);
+      const parsed = [];
+      let order = state.questions.filter(q => q.packageId === packageId).length + 1;
+
+      for (const rawBlock of blocks) {
+        const block = rawBlock.trim();
+        if (!block || !/^\d+[\.\)]\s+/.test(block)) continue;
+
+        let category = 'TWK';
+        const catMatch = block.match(/\[?(TWK|TIU|TKP)\]?/i) || block.match(/Kategori\s*:\s*(TWK|TIU|TKP)/i);
+        if (catMatch) category = catMatch[1].toUpperCase();
+
+        const optRegex = /\n\s*([A-E])[\.\)]\s+([\s\S]*?)(?=\n\s*[A-E][\.\)]\s+|\n\s*(?:Kunci|Jawaban|Bobot|Pembahasan)\s*:|$)/gi;
+        const options = { A: '', B: '', C: '', D: '', E: '' };
+        let optMatch;
+        let firstOptIndex = block.length;
+        while ((optMatch = optRegex.exec('\n' + block)) !== null) {
+          if (firstOptIndex === block.length) firstOptIndex = optMatch.index;
+          const letter = optMatch[1].toUpperCase();
+          options[letter] = optMatch[2].replace(/\s+/g, ' ').trim();
+        }
+
+        let questionText = block.substring(0, firstOptIndex).replace(/^\d+[\.\)]\s+/, '').trim();
+        questionText = questionText.replace(/Kategori\s*:\s*(TWK|TIU|TKP)/gi, '').replace(/\[(TWK|TIU|TKP)\]/gi, '').trim();
+
+        const keyMatch = block.match(/(?:Kunci|Jawaban)\s*:\s*([A-E])/i);
+        const correctAnswer = keyMatch ? keyMatch[1].toUpperCase() : '';
+
+        const scores = { A: 0, B: 0, C: 0, D: 0, E: 0 };
+        const weightMatch = block.match(/Bobot\s*:\s*([^\n]+)/i);
+        if (weightMatch) {
+          const pairs = weightMatch[1].matchAll(/([A-E])\s*=\s*(\d+)/gi);
+          for (const p of pairs) {
+            scores[p[1].toUpperCase()] = parseInt(p[2], 10);
+          }
+        } else if (category !== 'TKP' && correctAnswer) {
+          scores[correctAnswer] = 5;
+        }
+
+        const expMatch = block.match(/Pembahasan\s*:\s*([\s\S]+)$/i);
+        const explanation = expMatch ? expMatch[1].replace(/\s+/g, ' ').trim() : '';
+
+        if (questionText && (options.A || options.B)) {
+          parsed.push({
+            id: 'imp-' + Date.now() + '-' + order,
+            packageId,
+            category,
+            questionText,
+            options,
+            correctAnswer,
+            scores,
+            explanation,
+            order: order++
+          });
+        }
+      }
+      return parsed;
+    }
+
+    async function handleImportFile(file, packageId) {
+      if (!file) return;
+      if (!packageId) {
+        showToast('Pilih paket ujian terlebih dahulu sebelum import soal.', 'warning');
+        return;
+      }
+
+      const ext = file.name.split('.').pop().toLowerCase();
+      try {
+        showToast('Membaca file ' + file.name + '...', 'info');
+        let extractedText = '';
+
+        if (ext === 'docx') {
+          if (!window.mammoth) throw new Error('Library mammoth.js belum siap.');
+          const arrayBuffer = await file.arrayBuffer();
+          const result = await window.mammoth.extractRawText({ arrayBuffer });
+          extractedText = result.value || '';
+        } else if (ext === 'pdf') {
+          if (!window.pdfjsLib) throw new Error('Library pdf.js belum siap.');
+          const arrayBuffer = await file.arrayBuffer();
+          const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+          const pages = [];
+          for (let i = 1; i <= pdf.numPages; i++) {
+            const page = await pdf.getPage(i);
+            const content = await page.getTextContent();
+            const text = content.items.map(item => item.str).join(' ');
+            pages.push(text.replace(/(\s+\d+[\.\)]\s+)/g, '\n$1').replace(/(\s+[A-E][\.\)]\s+)/g, '\n$1'));
+          }
+          extractedText = pages.join('\n\n');
+        } else {
+          showToast('Format file harus .docx (Word) atau .pdf.', 'error');
+          return;
+        }
+
+        const parsed = parseRawQuestionsText(extractedText, packageId);
+        if (parsed.length === 0) {
+          showToast('Tidak ditemukan soal yang sesuai format. Pastikan ada penomoran "1." dan opsi "A." - "E.".', 'warning');
+          return;
+        }
+        state.importedPreviewQuestions = parsed;
+        showToast(`Berhasil memindai ${parsed.length} soal! Silakan periksa preview sebelum simpan.`, 'success');
+        render();
+      } catch (err) {
+        console.error(err);
+        showToast('Gagal membaca file: ' + err.message, 'error');
+      }
+    }
+
+    // =========================================================================
+    // AUTENTIKASI HYBRID
+    // =========================================================================
+    async function handleUserLogin(e) {
+      e.preventDefault();
+      const username = document.getElementById('login-username').value.trim();
+      const password = document.getElementById('login-password').value.trim();
+
+      if (!username || !password) {
+        showToast('Masukkan Username/ID dan Password Anda.', 'warning');
+        return;
+      }
+
+      if (IS_PREVIEW) {
+        const found = state.users.find(u => u.username === username && u.password === password);
+        if (!found) {
+          showToast('Username atau Password salah (Mode Preview).', 'error');
+          return;
+        }
+        if (found.status !== 'aktif') {
+          showToast('Akun Anda belum aktif. Hubungi Admin.', 'warning');
+          return;
+        }
+        state.role = 'user';
+        state.currentUser = found;
+        state.activeView = 'user-dashboard';
+        showToast(`Selamat datang, ${found.fullName}`, 'success');
+        render();
+        return;
+      }
+
+      try {
+        state.loading = true;
+        render();
+        const q = query(collection(fbDb, 'users'), where('username', '==', username));
+        const snap = await getDocs(q);
+        if (snap.empty) {
+          showToast('Username/ID peserta tidak ditemukan.', 'error');
+          return;
+        }
+        const docData = snap.docs[0];
+        const user = { id: docData.id, ...docData.data() };
+        if (user.password !== password) {
+          showToast('Password yang Anda masukkan salah.', 'error');
+          return;
+        }
+        if (user.status !== 'aktif') {
+          showToast('Akun Anda belum diaktifkan oleh Admin. Silakan konfirmasi pembayaran.', 'warning');
+          return;
+        }
+        state.role = 'user';
+        state.currentUser = user;
+        await loadAllDataFromFirestore();
+        state.activeView = 'user-dashboard';
+        showToast(`Selamat datang, ${user.fullName}`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Gagal login peserta: ' + err.message, 'error');
+      } finally {
+        state.loading = false;
+        render();
+      }
+    }
+
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('login-admin-email').value.trim();
+      const password = document.getElementById('login-admin-password').value.trim();
+
+      if (!email || !password) {
+        showToast('Masukkan Email dan Password Admin.', 'warning');
+        return;
+      }
+
+      if (IS_PREVIEW) {
+        if (email === 'admin@catcpns.id' && password === 'admin123') {
+          state.role = 'admin';
+          state.currentUser = { id: 'admin-demo', fullName: 'Administrator CAT', email };
+          state.activeView = 'admin-dashboard';
+          showToast('Berhasil masuk sebagai Admin (Mode Preview).', 'success');
+          render();
+        } else {
+          showToast('Email atau Password Admin salah (Mode Preview).', 'error');
+        }
+        return;
+      }
+
+      try {
+        state.loading = true;
+        render();
+        const cred = await signInWithEmailAndPassword(fbAuth, email, password);
+        state.role = 'admin';
+        state.currentUser = { id: cred.user.uid, fullName: 'Administrator', email: cred.user.email };
+        await loadAllDataFromFirestore();
+        state.activeView = 'admin-dashboard';
+        showToast('Berhasil masuk sebagai Admin.', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Login Admin gagal: ' + (err.code || err.message), 'error');
+      } finally {
+        state.loading = false;
+        render();
+      }
+    }
+
+    async function handleLogout() {
+      stopExamTimer();
+      if (!IS_PREVIEW && state.role === 'admin' && fbAuth) {
+        try { await signOut(fbAuth); } catch (err) {}
+      }
+      state.role = null;
+      state.currentUser = null;
+      state.activeView = 'login';
+      state.selectedPackageId = null;
+      render();
+    }
+
+    // =========================================================================
+    // LOGIKA UJIAN CAT & TIMER
+    // =========================================================================
+    function startExamTimer() {
+      stopExamTimer();
+      state.examTimerHandle = setInterval(() => {
+        if (state.examTimeLeft > 0) {
+          state.examTimeLeft -= 1;
+          const timerEl = document.getElementById('cat-exam-timer');
+          if (timerEl) {
+            timerEl.textContent = formatTimer(state.examTimeLeft);
+            if (state.examTimeLeft <= 300) {
+              timerEl.classList.add('text-red-300', 'animate-pulse');
+            }
+          }
+        } else {
+          stopExamTimer();
+          showToast('Waktu ujian telah habis! Jawaban dikirim otomatis.', 'warning');
+          finishExam();
+        }
+      }, 1000);
+    }
+
+    function stopExamTimer() {
+      if (state.examTimerHandle) {
+        clearInterval(state.examTimerHandle);
+        state.examTimerHandle = null;
+      }
+    }
+
+    function beginExam(packageId) {
+      const pkg = state.packages.find(p => p.id === packageId);
+      const qList = state.questions.filter(q => q.packageId === packageId).sort((a, b) => (a.order || 0) - (b.order || 0));
+      if (!pkg || qList.length === 0) {
+        showToast('Paket ini belum memiliki soal.', 'warning');
+        return;
+      }
+      state.selectedPackageId = packageId;
+      state.examQuestions = qList;
+      state.examIndex = 0;
+      state.examAnswers = {};
+      state.examDoubtful = {};
+      state.examTimeLeft = (pkg.durationMinutes || 60) * 60;
+      state.activeView = 'user-exam';
+      startExamTimer();
+      render();
+    }
+
+    async function finishExam() {
+      stopExamTimer();
+      const pkg = state.packages.find(p => p.id === state.selectedPackageId);
+      let scoreTWK = 0, scoreTIU = 0, scoreTKP = 0;
+
+      for (const q of state.examQuestions) {
+        const chosen = state.examAnswers[q.id];
+        if (!chosen) continue;
+        let pts = 0;
+        if (q.category === 'TKP') {
+          pts = Number(q.scores?.[chosen] ?? 0);
+          scoreTKP += pts;
+        } else {
+          pts = chosen === q.correctAnswer ? Number(q.scores?.[chosen] || 5) : 0;
+          if (q.category === 'TWK') scoreTWK += pts;
+          if (q.category === 'TIU') scoreTIU += pts;
+        }
+      }
+
+      const totalScore = scoreTWK + scoreTIU + scoreTKP;
+      const isPassed =
+        scoreTWK >= (pkg?.passingTWK ?? 0) &&
+        scoreTIU >= (pkg?.passingTIU ?? 0) &&
+        scoreTKP >= (pkg?.passingTKP ?? 0) &&
+        totalScore >= (pkg?.passingGradeTotal ?? 0);
+
+      const resultObj = {
+        userId: state.currentUser?.id || '',
+        userName: state.currentUser?.fullName || '',
+        packageId: pkg?.id || '',
+        packageTitle: pkg?.title || '',
+        scoreTWK,
+        scoreTIU,
+        scoreTKP,
+        totalScore,
+        isPassed,
+        answers: { ...state.examAnswers },
+        submittedAt: new Date().toISOString()
+      };
+
+      if (IS_PREVIEW) {
+        resultObj.id = 'res-' + Date.now();
+        state.results.unshift(resultObj);
+      } else {
+        try {
+          const ref = await addDoc(collection(fbDb, 'results'), resultObj);
+          resultObj.id = ref.id;
+          state.results.unshift(resultObj);
+        } catch (err) {
+          showToast('Gagal menyimpan hasil ke Firestore: ' + err.message, 'error');
+        }
+      }
+
+      state.lastResult = resultObj;
+      state.activeView = 'user-result';
+      showToast('Ujian selesai! Hasil Anda telah dicatat.', 'success');
+      render();
+    }
+
+    // =========================================================================
+    // KOMPONEN RENDER UTAMA
+    // =========================================================================
+    function renderLogoSVG() {
+      return `
+        <div class="w-10 h-10 rounded-full border-2 border-white/80 bg-bknNavyDark flex items-center justify-center shadow-inner shrink-0">
+          <span class="text-white font-extrabold text-xs tracking-wider">CAT</span>
+        </div>
+      `;
+    }
+
+    function renderLoginView() {
+      const isUser = state.loginTab === 'user';
+      return `
+        <div class="min-h-screen flex flex-col bg-slate-100">
+          <header class="bg-bknNavy text-white py-4 px-6 shadow-md">
+            <div class="max-w-5xl mx-auto flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                ${renderLogoSVG()}
+                <div>
+                  <h1 class="font-bold text-lg tracking-wide uppercase">SIMULASI CAT CPNS</h1>
+                  <p class="text-xs text-blue-100">Sistem Seleksi Kompetensi Berbasis Komputer</p>
+                </div>
+              </div>
+              ${IS_PREVIEW ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-400 text-slate-900">MODE PREVIEW</span>` : ''}
+            </div>
+          </header>
+
+          <main class="flex-1 flex items-center justify-center p-4">
+            <div class="w-full max-w-md bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden fade-in">
+              <div class="bg-bknBlue text-white px-6 py-4 flex items-center gap-2">
+                <i data-lucide="shield-check" class="w-5 h-5"></i>
+                <h2 class="font-bold text-base">Portal Masuk Sistem CAT</h2>
+              </div>
+
+              <div class="flex border-b border-slate-200 bg-slate-50">
+                <button onclick="window.switchLoginTab('user')" class="flex-1 py-3 text-sm font-semibold transition-colors ${isUser ? 'text-bknNavy border-b-2 border-bknNavy bg-white' : 'text-slate-500 hover:text-slate-700'}">
+                  Peserta (Berbayar)
+                </button>
+                <button onclick="window.switchLoginTab('admin')" class="flex-1 py-3 text-sm font-semibold transition-colors ${!isUser ? 'text-bknNavy border-b-2 border-bknNavy bg-white' : 'text-slate-500 hover:text-slate-700'}">
+                  Administrator
+                </button>
+              </div>
+
+              <div class="p-6">
+                ${isUser ? `
+                  <form id="form-login-user" class="space-y-4">
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-600 mb-1">Username / ID Peserta</label>
+                      <input id="login-username" type="text" required placeholder="Contoh: peserta01" class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-bknBlue" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+                      <input id="login-password" type="password" required placeholder="Masukkan password" class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-bknBlue" />
+                    </div>
+                    <button type="submit" class="w-full py-2.5 rounded-lg bg-bknGreen hover:bg-emerald-700 text-white font-bold text-sm transition-colors shadow-sm">
+                      Masuk sebagai Peserta
+                    </button>
+                  </form>
+                  ${IS_PREVIEW ? `
+                    <div class="mt-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                      <strong>Akun Demo Peserta:</strong><br/>
+                      Username: <code>peserta01</code> | Password: <code>123</code>
+                    </div>
+                  ` : ''}
+                ` : `
+                  <form id="form-login-admin" class="space-y-4">
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-600 mb-1">Email Admin</label>
+                      <input id="login-admin-email" type="email" required placeholder="admin@catcpns.id" class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-bknBlue" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-600 mb-1">Password Admin</label>
+                      <input id="login-admin-password" type="password" required placeholder="Masukkan password admin" class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-bknBlue" />
+                    </div>
+                    <button type="submit" class="w-full py-2.5 rounded-lg bg-bknNavy hover:bg-bknNavyDark text-white font-bold text-sm transition-colors shadow-sm">
+                      Masuk sebagai Admin
+                    </button>
+                  </form>
+                  ${IS_PREVIEW ? `
+                    <div class="mt-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                      <strong>Akun Demo Admin:</strong><br/>
+                      Email: <code>admin@catcpns.id</code> | Password: <code>admin123</code>
+                    </div>
+                  ` : ''}
+                `}
+              </div>
+            </div>
+          </main>
+        </div>
+      `;
+    }
+
+    function renderTopHeader() {
+      const previewBadge = IS_PREVIEW
+        ? `<span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-400 text-slate-900">MODE PREVIEW</span>`
+        : '';
+      const homeView = state.role === 'admin' ? 'admin-dashboard' : 'user-dashboard';
+
+      return `
+        <header class="bg-bknNavy text-white shadow-md sticky top-0 z-40">
+          <div class="px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              ${renderLogoSVG()}
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <h1 class="font-bold text-sm sm:text-lg tracking-wide uppercase truncate">SIMULASI CAT CPNS</h1>
+                  ${previewBadge}
+                </div>
+                <p class="text-[11px] sm:text-xs text-blue-100 truncate">Pusat Simulasi Seleksi Kompetensi</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+              <div class="hidden md:flex items-center gap-2 text-xs sm:text-sm text-blue-50 pr-1">
+                <i data-lucide="user-circle" class="w-4 h-4"></i>
+                <span>Hello, <strong class="uppercase">${esc(state.currentUser?.fullName || 'User')}</strong></span>
+              </div>
+              <button onclick="window.appNav('${homeView}')" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors">
+                <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                <span class="hidden sm:inline">Dashboard</span>
+              </button>
+              <button onclick="window.appLogout()" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-red-500/80 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors">
+                <i data-lucide="log-out" class="w-4 h-4"></i>
+                <span class="hidden sm:inline">Logout</span>
+              </button>
+            </div>
+          </div>
+        </header>
+      `;
+    }
+
+    function renderNavigation() {
+      const items = state.role === 'admin'
+        ? [
+            { view: 'admin-dashboard', label: 'Dashboard', icon: 'layout-dashboard' },
+            { view: 'admin-users', label: 'Peserta', icon: 'users' },
+            { view: 'admin-packages', label: 'Paket Ujian', icon: 'package' },
+            { view: 'admin-questions', label: 'Bank Soal & Import', icon: 'file-up' },
+            { view: 'admin-results', label: 'Rekap Nilai', icon: 'bar-chart-3' }
+          ]
+        : [
+            { view: 'user-dashboard', label: 'Paket Ujian', icon: 'book-open' },
+            { view: 'user-bank', label: 'Bank Soal', icon: 'library' },
+            { view: 'user-history', label: 'Riwayat Nilai', icon: 'history' }
+          ];
+
+      const sidebarLinks = items.map(it => {
+        const active = state.activeView === it.view || (it.view === 'user-dashboard' && state.activeView === 'user-prep');
+        return `
+          <button onclick="window.appNav('${it.view}')" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${active ? 'bg-bknBlue text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-bknNavy'}">
+            <i data-lucide="${it.icon}" class="w-4 h-4"></i>
+            <span>${it.label}</span>
+          </button>
+        `;
+      }).join('');
+
+      const bottomLinks = items.map(it => {
+        const active = state.activeView === it.view;
+        return `
+          <button onclick="window.appNav('${it.view}')" class="flex-1 flex flex-col items-center justify-center py-2 text-[11px] font-medium ${active ? 'text-bknNavy font-bold' : 'text-slate-500'}">
+            <i data-lucide="${it.icon}" class="w-5 h-5 mb-0.5 ${active ? 'text-bknBlue' : ''}"></i>
+            <span class="truncate max-w-[70px]">${it.label}</span>
+          </button>
+        `;
+      }).join('');
+
+      return `
+        <aside class="app-sidebar hidden fixed left-0 top-[64px] bottom-0 w-64 bg-white border-r border-slate-200 flex-col p-4 z-30">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 px-3 mb-2">
+            ${state.role === 'admin' ? 'Menu Administrator' : 'Menu Peserta'}
+          </div>
+          <nav class="space-y-1 flex-1">${sidebarLinks}</nav>
+          ${IS_PREVIEW ? `<div class="p-3 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-800"><strong>Mode Preview Aktif</strong><br/>Data hanya tersimpan sementara di memori.</div>` : ''}
+        </aside>
+
+        <nav class="app-bottom-nav hidden fixed bottom-0 left-0 right-0 glass-nav border-t border-slate-200 shadow-lg z-40 px-2">
+          ${bottomLinks}
+        </nav>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // VIEW: PESERTA (DASHBOARD, PERSIAPAN, UJIAN, HASIL, RIWAYAT, BANK SOAL)
+    // -------------------------------------------------------------------------
+    function renderUserDashboard() {
+      const pkgs = state.packages.filter(p => p.isActive !== false);
+      return `
+        <div class="space-y-5 fade-in max-w-5xl mx-auto">
+          <div class="bg-white rounded-lg border border-slate-200 p-5 shadow-sm">
+            <h2 class="text-lg font-bold text-slate-800">Daftar Paket Simulasi CAT CPNS</h2>
+            <p class="text-xs text-slate-500 mt-1">Pilih paket ujian di bawah ini untuk melihat informasi dan memulai simulasi.</p>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${pkgs.length === 0 ? `<div class="col-span-full bg-white p-8 rounded-lg border border-slate-200 text-center text-slate-400 text-sm">Belum ada paket ujian tersedia.</div>` :
+              pkgs.map(p => {
+                const count = state.questions.filter(q => q.packageId === p.id).length;
+                return `
+                  <div class="bg-white rounded-lg border border-slate-200 overflow-hidden shadow-sm flex flex-col justify-between">
+                    <div>
+                      <div class="bg-bknBlue text-white px-4 py-2.5 text-sm font-semibold flex items-center gap-2">
+                        <i data-lucide="info" class="w-4 h-4"></i>
+                        <span class="truncate">${esc(p.title)}</span>
+                      </div>
+                      <div class="p-4 space-y-2 text-xs text-slate-600">
+                        <p>${esc(p.description || '-')}</p>
+                        <div class="flex flex-wrap gap-3 pt-2 text-slate-700 font-semibold">
+                          <span>⏱ ${p.durationMinutes} menit</span>
+                          <span>📋 ${count} soal</span>
+                          <span>🏆 PG ${p.passingGradeTotal}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="px-4 py-3 bg-slate-50 border-t border-slate-100 flex justify-end">
+                      <button onclick="window.openExamPrep('${p.id}')" class="px-4 py-2 rounded-lg bg-bknGreen hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5">
+                        <i data-lucide="play" class="w-3.5 h-3.5"></i> Pilih Paket
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderUserPrep() {
+      const pkg = state.packages.find(p => p.id === state.selectedPackageId) || state.packages[0];
+      if (!pkg) return renderUserDashboard();
+      const qList = state.questions.filter(q => q.packageId === pkg.id);
+      const countTWK = qList.filter(q => q.category === 'TWK').length;
+      const countTIU = qList.filter(q => q.category === 'TIU').length;
+      const countTKP = qList.filter(q => q.category === 'TKP').length;
+
+      return `
+        <div class="max-w-5xl mx-auto space-y-4 fade-in">
+          <div class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-bknBlue text-white px-5 py-3 flex items-center gap-2 font-semibold text-base">
+              <i data-lucide="info" class="w-5 h-5"></i>
+              <span>${esc(pkg.title)}</span>
+            </div>
+
+            <div class="p-5 sm:p-6 space-y-6">
+              <p class="text-sm text-slate-600">Deskripsi Ujian: <span class="text-slate-800">${esc(pkg.description || '-')}</span></p>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <h3 class="text-sm font-semibold text-slate-700 pb-2 border-b border-slate-200 mb-3">Informasi Ujian</h3>
+                  <div class="divide-y divide-slate-100 text-sm">
+                    <div class="py-2.5 flex justify-between items-center"><span class="text-slate-600 flex items-center gap-2"><i data-lucide="clock" class="w-4 h-4 text-amber-500"></i> Durasi</span><strong class="tabular-nums">${pkg.durationMinutes} menit</strong></div>
+                    <div class="py-2.5 flex justify-between items-center"><span class="text-slate-600 flex items-center gap-2"><i data-lucide="list-checks" class="w-4 h-4 text-bknBlue"></i> Total Soal</span><strong class="tabular-nums">${qList.length} soal</strong></div>
+                    <div class="py-2.5 flex justify-between items-center"><span class="text-slate-600 flex items-center gap-2"><i data-lucide="trophy" class="w-4 h-4 text-emerald-500"></i> Passing Grade</span><strong class="tabular-nums">${pkg.passingGradeTotal}</strong></div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 class="text-sm font-semibold text-slate-700 pb-2 border-b border-slate-200 mb-3">Materi Ujian</h3>
+                  <div class="divide-y divide-slate-100 text-sm">
+                    <div class="py-2.5 flex justify-between items-center"><span class="text-slate-700">TWK (Wawasan Kebangsaan)</span><span class="px-2.5 py-0.5 rounded-full bg-slate-600 text-white text-xs font-semibold">${countTWK} soal</span></div>
+                    <div class="py-2.5 flex justify-between items-center"><span class="text-slate-700">TIU (Intelegensia Umum)</span><span class="px-2.5 py-0.5 rounded-full bg-slate-600 text-white text-xs font-semibold">${countTIU} soal</span></div>
+                    <div class="py-2.5 flex justify-between items-center"><span class="text-slate-700">TKP (Karakteristik Pribadi)</span><span class="px-2.5 py-0.5 rounded-full bg-slate-600 text-white text-xs font-semibold">${countTKP} soal</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="rounded-lg overflow-hidden border border-amber-300">
+                <div class="bg-bknAmber text-slate-900 px-4 py-2 font-bold text-sm flex items-center gap-2">
+                  <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                  <span>Perhatian Penting</span>
+                </div>
+                <ul class="bg-white p-4 space-y-1.5 text-sm text-slate-700">
+                  <li class="flex items-center gap-2"><span class="text-emerald-500 font-bold">✓</span> Pastikan koneksi internet stabil</li>
+                  <li class="flex items-center gap-2"><span class="text-emerald-500 font-bold">✓</span> Siapkan alat tulis untuk coret-coretan</li>
+                  <li class="flex items-center gap-2"><span class="text-emerald-500 font-bold">✓</span> Jawaban akan tersimpan otomatis</li>
+                  <li class="flex items-center gap-2"><span class="text-red-500 font-bold">✗</span> Jangan refresh atau tutup browser saat ujian</li>
+                  <li class="flex items-center gap-2"><span class="text-amber-500 font-bold">!</span> Waktu akan berjalan otomatis setelah mulai</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-lg border border-slate-200 p-4 flex flex-wrap justify-center gap-3 shadow-sm">
+            <button onclick="window.confirmStartExam('${pkg.id}')" class="px-6 py-2.5 rounded-lg bg-bknGreen hover:bg-emerald-700 text-white font-bold text-sm flex items-center gap-2 shadow-sm">
+              <i data-lucide="play" class="w-4 h-4"></i> Mulai Ujian Sekarang
+            </button>
+            <button onclick="window.appNav('user-dashboard')" class="px-5 py-2.5 rounded-lg bg-slate-500 hover:bg-slate-600 text-white font-semibold text-sm flex items-center gap-2">
+              <i data-lucide="arrow-left" class="w-4 h-4"></i> Kembali
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderUserExam() {
+      const q = state.examQuestions[state.examIndex];
+      if (!q) return `<div class="p-8 text-center text-slate-500">Soal tidak ditemukan.</div>`;
+      const chosen = state.examAnswers[q.id];
+      const isDoubt = !!state.examDoubtful[q.id];
+
+      return `
+        <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-4 gap-4 fade-in">
+          <div class="lg:col-span-3 space-y-4">
+            <div class="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
+              <div class="bg-bknNavy text-white px-5 py-3 flex items-center justify-between gap-2">
+                <div class="text-sm font-semibold">Soal No. ${state.examIndex + 1} / ${state.examQuestions.length} <span class="ml-2 px-2 py-0.5 rounded bg-white/20 text-xs">${esc(q.category)}</span></div>
+                <div id="cat-exam-timer" class="font-mono font-bold text-sm tabular-nums bg-bknNavyDark px-3 py-1 rounded">${formatTimer(state.examTimeLeft)}</div>
+              </div>
+              <div class="p-5 sm:p-6 space-y-5">
+                <p class="text-slate-800 text-sm sm:text-base leading-relaxed whitespace-pre-line">${esc(q.questionText)}</p>
+                <div class="space-y-2.5">
+                  ${['A', 'B', 'C', 'D', 'E'].filter(l => q.options?.[l]).map(l => {
+                    const selected = chosen === l;
+                    return `
+                      <button onclick="window.selectExamAnswer('${q.id}', '${l}')" class="w-full text-left p-3.5 rounded-lg border text-sm flex items-start gap-3 transition-colors ${selected ? 'bg-blue-50 border-bknBlue ring-1 ring-bknBlue' : 'bg-white border-slate-200 hover:bg-slate-50'}">
+                        <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${selected ? 'bg-bknBlue text-white' : 'bg-slate-200 text-slate-700'}">${l}</span>
+                        <span class="text-slate-800">${esc(q.options[l])}</span>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+              <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <button onclick="window.jumpExamIndex(${state.examIndex - 1})" ${state.examIndex === 0 ? 'disabled' : ''} class="px-4 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 disabled:opacity-40 text-slate-800 text-xs font-semibold">← Sebelumnya</button>
+                <button onclick="window.toggleDoubtful('${q.id}')" class="px-4 py-2 rounded-lg text-xs font-semibold border ${isDoubt ? 'bg-amber-400 border-amber-500 text-slate-900' : 'bg-white border-amber-400 text-amber-700'}">${isDoubt ? 'Ragu-ragu ✓' : 'Tandai Ragu-ragu'}</button>
+                ${state.examIndex < state.examQuestions.length - 1
+                  ? `<button onclick="window.jumpExamIndex(${state.examIndex + 1})" class="px-4 py-2 rounded-lg bg-bknBlue hover:bg-blue-700 text-white text-xs font-semibold">Simpan & Lanjut →</button>`
+                  : `<button onclick="window.confirmFinishExam()" class="px-4 py-2 rounded-lg bg-bknGreen hover:bg-emerald-700 text-white text-xs font-bold">Selesai Ujian ✓</button>`}
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            <div class="bg-white rounded-lg border border-slate-200 p-4 shadow-sm">
+              <div class="text-xs font-bold text-slate-700 uppercase mb-3">Navigasi Nomor Soal</div>
+              <div class="grid grid-cols-5 gap-2">
+                ${state.examQuestions.map((item, idx) => {
+                  const ans = !!state.examAnswers[item.id];
+                  const dbt = !!state.examDoubtful[item.id];
+                  const cur = idx === state.examIndex;
+                  let cls = 'bg-slate-100 text-slate-700 border-slate-200';
+                  if (dbt) cls = 'bg-amber-400 text-slate-900 border-amber-500';
+                  else if (ans) cls = 'bg-emerald-600 text-white border-emerald-700';
+                  if (cur) cls += ' ring-2 ring-bknBlue';
+                  return `<button onclick="window.jumpExamIndex(${idx})" class="h-9 rounded border text-xs font-bold tabular-nums ${cls}">${idx + 1}</button>`;
+                }).join('')}
+              </div>
+              <button onclick="window.confirmFinishExam()" class="w-full mt-4 py-2.5 rounded-lg bg-bknGreen hover:bg-emerald-700 text-white text-xs font-bold">Selesai & Hitung Nilai</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderUserResult() {
+      const r = state.lastResult;
+      if (!r) return renderUserDashboard();
+      return `
+        <div class="max-w-2xl mx-auto bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden fade-in">
+          <div class="bg-bknNavy text-white px-6 py-4 font-bold text-lg flex items-center gap-2">
+            <i data-lucide="award" class="w-5 h-5"></i> Hasil Simulasi CAT CPNS
+          </div>
+          <div class="p-6 space-y-5 text-center">
+            <div class="text-sm text-slate-500">${esc(r.packageTitle)}</div>
+            <div class="text-5xl font-extrabold text-bknNavy tabular-nums">${r.totalScore}</div>
+            <div>
+              <span class="px-4 py-1.5 rounded-full text-sm font-bold ${r.isPassed ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}">
+                ${r.isPassed ? 'LULUS PASSING GRADE' : 'BELUM LULUS PASSING GRADE'}
+              </span>
+            </div>
+            <div class="grid grid-cols-3 gap-3 pt-2">
+              <div class="p-3 rounded-lg bg-slate-50 border border-slate-200"><div class="text-xs text-slate-500">TWK</div><div class="text-xl font-bold tabular-nums">${r.scoreTWK}</div></div>
+              <div class="p-3 rounded-lg bg-slate-50 border border-slate-200"><div class="text-xs text-slate-500">TIU</div><div class="text-xl font-bold tabular-nums">${r.scoreTIU}</div></div>
+              <div class="p-3 rounded-lg bg-slate-50 border border-slate-200"><div class="text-xs text-slate-500">TKP</div><div class="text-xl font-bold tabular-nums">${r.scoreTKP}</div></div>
+            </div>
+            <div class="pt-4 flex justify-center gap-3">
+              <button onclick="window.appNav('user-history')" class="px-5 py-2.5 rounded-lg bg-bknBlue text-white text-sm font-semibold">Lihat Riwayat</button>
+              <button onclick="window.appNav('user-dashboard')" class="px-5 py-2.5 rounded-lg bg-slate-200 text-slate-800 text-sm font-semibold">Kembali</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderUserHistory() {
+      const mine = state.results.filter(r => r.userId === state.currentUser?.id);
+      return `
+        <div class="max-w-5xl mx-auto space-y-4 fade-in">
+          <div class="bg-white rounded-lg border border-slate-200 p-5 shadow-sm">
+            <h2 class="text-lg font-bold text-slate-800">Riwayat Nilai Ujian</h2>
+          </div>
+          <div class="bg-white rounded-lg border border-slate-200 overflow-x-auto shadow-sm">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-xs uppercase text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-3">Paket</th>
+                  <th class="px-4 py-3 text-center">TWK</th>
+                  <th class="px-4 py-3 text-center">TIU</th>
+                  <th class="px-4 py-3 text-center">TKP</th>
+                  <th class="px-4 py-3 text-center">Total</th>
+                  <th class="px-4 py-3 text-center">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${mine.length === 0 ? `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Belum ada riwayat ujian.</td></tr>` :
+                  mine.map(r => `
+                    <tr>
+                      <td class="px-4 py-3 font-medium">${esc(r.packageTitle)}<div class="text-xs text-slate-400">${formatDateID(r.submittedAt)}</div></td>
+                      <td class="px-4 py-3 text-center tabular-nums">${r.scoreTWK}</td>
+                      <td class="px-4 py-3 text-center tabular-nums">${r.scoreTIU}</td>
+                      <td class="px-4 py-3 text-center tabular-nums">${r.scoreTKP}</td>
+                      <td class="px-4 py-3 text-center font-bold tabular-nums">${r.totalScore}</td>
+                      <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded-full text-xs font-semibold ${r.isPassed ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}">${r.isPassed ? 'Lulus' : 'Tidak Lulus'}</span></td>
+                    </tr>
+                  `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderUserBank() {
+      const materials = state.studyMaterials || [];
+      return `
+        <div class="space-y-5 fade-in max-w-5xl mx-auto">
+          <div class="bg-white rounded-lg border border-slate-200 p-5 shadow-sm">
+            <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+              <i data-lucide="file-text" class="w-5 h-5 text-red-600"></i>
+              <span>Bank Soal PDF (Bahan Belajar)</span>
+            </h2>
+            <p class="text-xs text-slate-500 mt-1">Klik <strong>Buka di Browser</strong> untuk langsung membaca melalui pembaca PDF browser Anda, atau klik <strong>Download PDF</strong> untuk menyimpan ke perangkat.</p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${materials.length === 0 ? `<div class="col-span-full bg-white rounded-lg border border-slate-200 p-8 text-center text-slate-400 text-sm">Belum ada file PDF Bank Soal yang diunggah oleh Admin.</div>` :
+              materials.map(m => `
+                <div class="bg-white rounded-lg border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
+                  <div class="flex items-start gap-3">
+                    <div class="w-11 h-11 rounded-lg bg-red-50 border border-red-200 text-red-600 flex items-center justify-center shrink-0">
+                      <i data-lucide="file-text" class="w-6 h-6"></i>
+                    </div>
+                    <div class="min-w-0">
+                      <h3 class="font-bold text-slate-800 text-sm">${esc(m.title)}</h3>
+                      <p class="text-xs text-slate-500 mt-1">${esc(m.description || 'Dokumen PDF Bahan Belajar')}</p>
+                      <div class="text-[11px] text-slate-400 mt-2 truncate">${esc(m.fileName || 'dokumen.pdf')} • ${formatDateID(m.createdAt)}</div>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
+                    <a href="${esc(m.fileUrl)}" target="_blank" rel="noopener noreferrer" class="flex-1 px-4 py-2 rounded-lg bg-bknBlue hover:bg-blue-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors">
+                      <i data-lucide="external-link" class="w-4 h-4"></i> Buka di Browser
+                    </a>
+                    <a href="${esc(m.fileUrl)}" download="${esc(m.fileName || 'bank-soal.pdf')}" class="flex-1 px-4 py-2 rounded-lg bg-bknGreen hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors">
+                      <i data-lucide="download" class="w-4 h-4"></i> Download PDF
+                    </a>
+                  </div>
+                </div>
+              `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // VIEW: ADMIN DASHBOARD, PESERTA, PAKET, BANK SOAL & IMPORT, REKAP NILAI
+    // -------------------------------------------------------------------------
+    function renderAdminDashboard() {
+      const passedCount = state.results.filter(r => r.isPassed).length;
+      return `
+        <div class="space-y-5 fade-in">
+          <div>
+            <h2 class="text-xl font-bold text-slate-800">Dashboard Administrator</h2>
+            <p class="text-sm text-slate-500">Ringkasan data sistem CAT CPNS.</p>
+          </div>
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-5 rounded-lg border border-slate-200 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500">Peserta Terdaftar</div>
+              <div class="text-3xl font-extrabold text-bknNavy mt-1 tabular-nums">${state.users.length}</div>
+            </div>
+            <div class="bg-white p-5 rounded-lg border border-slate-200 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500">Paket Ujian</div>
+              <div class="text-3xl font-extrabold text-bknBlue mt-1 tabular-nums">${state.packages.length}</div>
+            </div>
+            <div class="bg-white p-5 rounded-lg border border-slate-200 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500">Total Bank Soal</div>
+              <div class="text-3xl font-extrabold text-emerald-600 mt-1 tabular-nums">${state.questions.length}</div>
+            </div>
+            <div class="bg-white p-5 rounded-lg border border-slate-200 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500">Lulus Passing Grade</div>
+              <div class="text-3xl font-extrabold text-amber-500 mt-1 tabular-nums">${passedCount} / ${state.results.length}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAdminUsers() {
+      return `
+        <div class="space-y-5 fade-in">
+          <div class="bg-white rounded-lg border border-slate-200 p-5 shadow-sm">
+            <h3 class="font-bold text-slate-800 mb-3">Tambah Peserta Berbayar Baru</h3>
+            <form id="form-add-user" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <input id="new-user-name" type="text" required placeholder="Nama Lengkap" class="px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+              <input id="new-user-username" type="text" required placeholder="Username / ID Login" class="px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+              <input id="new-user-password" type="text" required placeholder="Password" class="px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+              <button type="submit" class="px-4 py-2 rounded-lg bg-bknGreen hover:bg-emerald-700 text-white text-sm font-semibold">+ Tambah Peserta</button>
+            </form>
+          </div>
+
+          <div class="bg-white rounded-lg border border-slate-200 overflow-x-auto shadow-sm">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-xs uppercase text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-3">Nama Lengkap</th>
+                  <th class="px-4 py-3">Username</th>
+                  <th class="px-4 py-3">Password</th>
+                  <th class="px-4 py-3">Status</th>
+                  <th class="px-4 py-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${state.users.length === 0 ? `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">Belum ada peserta terdaftar.</td></tr>` :
+                  state.users.map(u => `
+                    <tr>
+                      <td class="px-4 py-3 font-medium text-slate-800">${esc(u.fullName)}</td>
+                      <td class="px-4 py-3 font-mono text-xs">${esc(u.username)}</td>
+                      <td class="px-4 py-3 font-mono text-xs">${esc(u.password)}</td>
+                      <td class="px-4 py-3">
+                        <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${u.status === 'aktif' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">${esc(u.status)}</span>
+                      </td>
+                      <td class="px-4 py-3 text-right space-x-2">
+                        <button onclick="window.toggleUserStatus('${u.id}')" class="text-xs font-semibold text-bknBlue hover:underline">${u.status === 'aktif' ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                        <button onclick="window.deleteUser('${u.id}')" class="text-xs font-semibold text-red-600 hover:underline">Hapus</button>
+                      </td>
+                    </tr>
+                  `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAdminPackages() {
+      return `
+        <div class="space-y-5 fade-in">
+          <div class="bg-white rounded-lg border border-slate-200 p-5 shadow-sm">
+            <h3 class="font-bold text-slate-800 mb-3">Buat Paket Ujian Baru</h3>
+            <form id="form-add-package" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              <input id="pkg-title" type="text" required placeholder="Judul Paket Ujian" class="px-3 py-2 rounded-lg border border-slate-300 text-sm md:col-span-2" />
+              <input id="pkg-duration" type="number" required placeholder="Durasi (menit)" value="100" class="px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+              <input id="pkg-desc" type="text" placeholder="Deskripsi singkat paket" class="px-3 py-2 rounded-lg border border-slate-300 text-sm md:col-span-3" />
+              <input id="pkg-twk" type="number" required placeholder="PG TWK" value="65" class="px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+              <input id="pkg-tiu" type="number" required placeholder="PG TIU" value="80" class="px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+              <input id="pkg-tkp" type="number" required placeholder="PG TKP" value="166" class="px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+              <button type="submit" class="px-4 py-2 rounded-lg bg-bknBlue hover:bg-blue-700 text-white text-sm font-semibold md:col-span-3">Simpan Paket Ujian</button>
+            </form>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${state.packages.length === 0 ? `<div class="col-span-full bg-white p-8 rounded-lg border text-center text-slate-400">Belum ada paket ujian.</div>` :
+              state.packages.map(p => {
+                const count = state.questions.filter(q => q.packageId === p.id).length;
+                return `
+                  <div class="bg-white rounded-lg border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-3">
+                    <div>
+                      <div class="flex items-start justify-between gap-2">
+                        <h4 class="font-bold text-slate-800">${esc(p.title)}</h4>
+                        <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold shrink-0">${count} soal</span>
+                      </div>
+                      <p class="text-xs text-slate-500 mt-1">${esc(p.description || '-')}</p>
+                      <div class="text-xs text-slate-600 mt-2">Durasi: <strong>${p.durationMinutes} mnt</strong> • PG Total: <strong>${p.passingGradeTotal}</strong></div>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                      <button onclick="window.managePkgQuestions('${p.id}')" class="px-3 py-1.5 rounded-lg bg-bknNavy text-white text-xs font-semibold">Kelola / Import Soal</button>
+                      <button onclick="window.deletePackage('${p.id}')" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 text-xs font-semibold">Hapus</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAdminQuestions() {
+      const selectedId = state.adminSelectedPackageId || state.packages[0]?.id || '';
+      const qList = state.questions.filter(q => q.packageId === selectedId);
+      const pkgOptions = state.packages.map(p =>
+        `<option value="${p.id}" ${p.id === selectedId ? 'selected' : ''}>${esc(p.title)}</option>`
+      ).join('');
+
+      return `
+        <div class="space-y-5 fade-in">
+          <div class="bg-white rounded-lg border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h3 class="font-bold text-slate-800 flex items-center gap-2"><i data-lucide="file-up" class="w-5 h-5 text-bknBlue"></i> Bank Soal & Import Word / PDF</h3>
+              <select id="admin-pkg-select" class="px-3 py-2 rounded-lg border border-slate-300 text-sm font-medium">
+                ${pkgOptions || `<option value="">-- Buat Paket Dulu --</option>`}
+              </select>
+            </div>
+
+            <div class="p-4 rounded-lg bg-blue-50 border border-dashed border-bknBlue flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div class="text-xs text-slate-700 space-y-1">
+                <div class="font-bold text-bknNavy">Import Otomatis dari File Word (.docx) atau PDF (.pdf)</div>
+                <div>Format soal: <code>[TWK] 1. Pertanyaan...</code> diikuti baris <code>A.</code> s.d <code>E.</code>, <code>Kunci: A</code> (atau <code>Bobot: A=1, B=5...</code> untuk TKP).</div>
+                <button type="button" onclick="window.downloadQuestionTemplate()" class="mt-1 inline-flex items-center gap-1 text-bknBlue hover:underline font-bold">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i> Unduh Template Format Soal (.txt)
+                </button>
+              </div>
+              <label class="px-4 py-2.5 rounded-lg bg-bknBlue hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer shrink-0 flex items-center gap-2">
+                <i data-lucide="upload" class="w-4 h-4"></i>
+                <span>Pilih File Word / PDF</span>
+                <input id="input-import-file" type="file" accept=".docx,.pdf" class="hidden" />
+              </label>
+            </div>
+
+            ${state.importedPreviewQuestions.length > 0 ? `
+              <div class="p-4 rounded-lg bg-emerald-50 border border-emerald-200 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-bold text-emerald-800">Preview Hasil Import (${state.importedPreviewQuestions.length} soal ditemukan)</span>
+                  <div class="flex gap-2">
+                    <button onclick="window.clearImportPreview()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold">Batal</button>
+                    <button onclick="window.saveImportedQuestions()" class="px-4 py-1.5 rounded-lg bg-bknGreen text-white text-xs font-bold">Simpan Semua ke Bank Soal</button>
+                  </div>
+                </div>
+                <div class="max-h-48 overflow-y-auto space-y-2 text-xs">
+                  ${state.importedPreviewQuestions.map((iq, i) => `
+                    <div class="bg-white p-2.5 rounded border border-emerald-200">
+                      <span class="font-bold text-bknBlue">[${iq.category}]</span> <strong>${i + 1}.</strong> ${esc(iq.questionText.substring(0, 120))}...
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="bg-white rounded-lg border border-slate-200 overflow-hidden shadow-sm">
+            <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 font-semibold text-sm text-slate-700">Daftar Soal (${qList.length} soal)</div>
+            <div class="divide-y divide-slate-100">
+              ${qList.length === 0 ? `<div class="p-8 text-center text-slate-400 text-sm">Belum ada soal pada paket ini. Silakan import file Word/PDF.</div>` :
+                qList.map((q, i) => `
+                  <div class="p-4 flex items-start justify-between gap-4">
+                    <div class="space-y-1 text-sm">
+                      <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded bg-blue-100 text-bknNavy text-[11px] font-bold">${esc(q.category)}</span>
+                        <span class="font-bold text-slate-800">No. ${i + 1}</span>
+                        ${q.correctAnswer ? `<span class="text-xs text-emerald-700 font-semibold">Kunci: ${esc(q.correctAnswer)}</span>` : ''}
+                      </div>
+                      <p class="text-slate-700">${esc(q.questionText)}</p>
+                    </div>
+                    <button onclick="window.deleteQuestion('${q.id}')" class="text-xs text-red-600 font-semibold hover:underline shrink-0">Hapus</button>
+                  </div>
+                `).join('')}
+            </div>
+          </div>
+
+          <div class="bg-white rounded-lg border border-slate-200 p-5 shadow-sm space-y-4">
+            <div>
+              <h3 class="font-bold text-slate-800 flex items-center gap-2"><i data-lucide="file-text" class="w-5 h-5 text-red-600"></i> Upload Bank Soal PDF (Bahan Belajar Peserta)</h3>
+              <p class="text-xs text-slate-500 mt-0.5">File PDF yang ditambahkan di sini akan tampil di menu <strong>Bank Soal</strong> peserta untuk dibaca langsung di browser atau diunduh.</p>
+            </div>
+            <form id="form-add-pdf-material" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <input id="pdf-mat-title" type="text" required placeholder="Judul Modul / Bank Soal PDF" class="px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+              <input id="pdf-mat-desc" type="text" placeholder="Deskripsi singkat (opsional)" class="px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+              <input id="pdf-mat-url" type="url" placeholder="Link URL PDF (opsional jika upload file di bawah)" class="px-3 py-2 rounded-lg border border-slate-300 text-sm md:col-span-2" />
+              <div class="md:col-span-2 flex flex-wrap items-center justify-between gap-3">
+                <input id="pdf-mat-file" type="file" accept=".pdf,application/pdf" class="text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-red-50 file:text-red-700 hover:file:bg-red-100" />
+                <button type="submit" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold">+ Tambahkan PDF Bahan Belajar</button>
+              </div>
+            </form>
+
+            <div class="divide-y divide-slate-100 border-t border-slate-200 pt-2">
+              ${(state.studyMaterials || []).length === 0 ? `<div class="py-4 text-center text-xs text-slate-400">Belum ada file PDF bahan belajar.</div>` :
+                (state.studyMaterials || []).map(m => `
+                  <div class="py-3 flex items-center justify-between gap-3 text-sm">
+                    <div class="min-w-0">
+                      <div class="font-semibold text-slate-800 truncate">${esc(m.title)}</div>
+                      <div class="text-xs text-slate-500 truncate">${esc(m.fileName || m.fileUrl)}</div>
+                    </div>
+                    <div class="flex items-center gap-3 shrink-0">
+                      <a href="${esc(m.fileUrl)}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-bknBlue hover:underline">Buka</a>
+                      <button onclick="window.deleteStudyMaterial('${m.id}')" class="text-xs font-semibold text-red-600 hover:underline">Hapus</button>
+                    </div>
+                  </div>
+                `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAdminResults() {
+      return `
+        <div class="space-y-4 fade-in">
+          <div class="bg-white rounded-lg border border-slate-200 p-5 shadow-sm">
+            <h2 class="text-lg font-bold text-slate-800">Rekap Nilai Seluruh Peserta</h2>
+          </div>
+          <div class="bg-white rounded-lg border border-slate-200 overflow-x-auto shadow-sm">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-xs uppercase text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-3">Peserta</th>
+                  <th class="px-4 py-3">Paket</th>
+                  <th class="px-4 py-3 text-center">TWK</th>
+                  <th class="px-4 py-3 text-center">TIU</th>
+                  <th class="px-4 py-3 text-center">TKP</th>
+                  <th class="px-4 py-3 text-center">Total</th>
+                  <th class="px-4 py-3 text-center">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${state.results.length === 0 ? `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Belum ada hasil ujian.</td></tr>` :
+                  state.results.map(r => `
+                    <tr>
+                      <td class="px-4 py-3 font-medium">${esc(r.userName)}</td>
+                      <td class="px-4 py-3 text-xs text-slate-600">${esc(r.packageTitle)}</td>
+                      <td class="px-4 py-3 text-center tabular-nums">${r.scoreTWK}</td>
+                      <td class="px-4 py-3 text-center tabular-nums">${r.scoreTIU}</td>
+                      <td class="px-4 py-3 text-center tabular-nums">${r.scoreTKP}</td>
+                      <td class="px-4 py-3 text-center font-bold tabular-nums">${r.totalScore}</td>
+                      <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded-full text-xs font-semibold ${r.isPassed ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}">${r.isPassed ? 'Lulus' : 'Tidak Lulus'}</span></td>
+                    </tr>
+                  `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // RENDER DISPATCHER & BIND EVENTS
+    // =========================================================================
+    function render() {
+      const root = document.getElementById('cat-app-root');
+
+      if (!state.role) {
+        root.innerHTML = renderLoginView();
+        bindEvents();
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      let content = '';
+      switch (state.activeView) {
+        case 'user-dashboard': content = renderUserDashboard(); break;
+        case 'user-prep': content = renderUserPrep(); break;
+        case 'user-exam': content = renderUserExam(); break;
+        case 'user-result': content = renderUserResult(); break;
+        case 'user-history': content = renderUserHistory(); break;
+        case 'user-bank': content = renderUserBank(); break;
+        case 'admin-dashboard': content = renderAdminDashboard(); break;
+        case 'admin-users': content = renderAdminUsers(); break;
+        case 'admin-packages': content = renderAdminPackages(); break;
+        case 'admin-questions': content = renderAdminQuestions(); break;
+        case 'admin-results': content = renderAdminResults(); break;
+        default: content = state.role === 'admin' ? renderAdminDashboard() : renderUserDashboard();
+      }
+
+      root.innerHTML = `
+        ${renderTopHeader()}
+        ${renderNavigation()}
+        <main class="app-main-with-sidebar flex-1 p-4 sm:p-6">
+          ${state.loading ? `<div class="mb-4 text-xs text-bknBlue font-semibold">Memuat data...</div>` : ''}
+          ${content}
+        </main>
+      `;
+
+      bindEvents();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function bindEvents() {
+      const fUser = document.getElementById('form-login-user');
+      if (fUser) fUser.onsubmit = handleUserLogin;
+
+      const fAdmin = document.getElementById('form-login-admin');
+      if (fAdmin) fAdmin.onsubmit = handleAdminLogin;
+
+      const fAddUser = document.getElementById('form-add-user');
+      if (fAddUser) {
+        fAddUser.onsubmit = async (e) => {
+          e.preventDefault();
+          const newUser = {
+            fullName: document.getElementById('new-user-name').value.trim(),
+            username: document.getElementById('new-user-username').value.trim(),
+            password: document.getElementById('new-user-password').value.trim(),
+            status: 'aktif',
+            allowedPackages: [],
+            createdAt: new Date().toISOString()
+          };
+          if (IS_PREVIEW) {
+            newUser.id = 'u-' + Date.now();
+            state.users.unshift(newUser);
+          } else {
+            const ref = await addDoc(collection(fbDb, 'users'), newUser);
+            newUser.id = ref.id;
+            state.users.unshift(newUser);
+          }
+          showToast('Peserta berhasil ditambahkan!', 'success');
+          render();
+        };
+      }
+
+      const fAddPkg = document.getElementById('form-add-package');
+      if (fAddPkg) {
+        fAddPkg.onsubmit = async (e) => {
+          e.preventDefault();
+          const passingTWK = Number(document.getElementById('pkg-twk').value || 65);
+          const passingTIU = Number(document.getElementById('pkg-tiu').value || 80);
+          const passingTKP = Number(document.getElementById('pkg-tkp').value || 166);
+          const pkg = {
+            title: document.getElementById('pkg-title').value.trim(),
+            description: document.getElementById('pkg-desc').value.trim(),
+            durationMinutes: Number(document.getElementById('pkg-duration').value || 100),
+            passingTWK, passingTIU, passingTKP,
+            passingGradeTotal: passingTWK + passingTIU + passingTKP,
+            isActive: true,
+            createdAt: new Date().toISOString()
+          };
+          if (IS_PREVIEW) {
+            pkg.id = 'pkg-' + Date.now();
+            state.packages.unshift(pkg);
+          } else {
+            const ref = await addDoc(collection(fbDb, 'packages'), pkg);
+            pkg.id = ref.id;
+            state.packages.unshift(pkg);
+          }
+          showToast('Paket ujian berhasil dibuat!', 'success');
+          render();
+        };
+      }
+
+      const pkgSelect = document.getElementById('admin-pkg-select');
+      if (pkgSelect) {
+        pkgSelect.onchange = (e) => {
+          state.adminSelectedPackageId = e.target.value;
+          state.importedPreviewQuestions = [];
+          render();
+        };
+      }
+
+      const fileInput = document.getElementById('input-import-file');
+      if (fileInput) {
+        fileInput.onchange = (e) => {
+          const pkgId = state.adminSelectedPackageId || state.packages[0]?.id;
+          handleImportFile(e.target.files[0], pkgId);
+          e.target.value = '';
+        };
+      }
+
+      const fAddPdf = document.getElementById('form-add-pdf-material');
+      if (fAddPdf) {
+        fAddPdf.onsubmit = async (e) => {
+          e.preventDefault();
+          const title = document.getElementById('pdf-mat-title').value.trim();
+          const description = document.getElementById('pdf-mat-desc').value.trim();
+          const urlInput = document.getElementById('pdf-mat-url').value.trim();
+          const fileEl = document.getElementById('pdf-mat-file');
+          const file = fileEl?.files?.[0];
+
+          if (!urlInput && !file) {
+            showToast('Pilih file PDF atau masukkan URL PDF terlebih dahulu.', 'warning');
+            return;
+          }
+
+          let fileUrl = urlInput;
+          let fileName = urlInput ? urlInput.split('/').pop() : 'bank-soal.pdf';
+
+          if (file) {
+            fileName = file.name;
+            if (file.size > 700 * 1024 && !IS_PREVIEW) {
+              showToast('Ukuran file > 700KB. Disarankan unggah ke Google Drive/Storage lalu tempel URL PDF.', 'warning');
+              return;
+            }
+            fileUrl = await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(reader.result);
+              reader.onerror = reject;
+              reader.readAsDataURL(file);
+            });
+          }
+
+          const mat = { title, description, fileName, fileUrl, createdAt: new Date().toISOString() };
+          if (IS_PREVIEW) {
+            mat.id = 'pdf-' + Date.now();
+            state.studyMaterials.unshift(mat);
+          } else {
+            const ref = await addDoc(collection(fbDb, 'studyMaterials'), mat);
+            mat.id = ref.id;
+            state.studyMaterials.unshift(mat);
+          }
+          showToast('File PDF bahan belajar berhasil ditambahkan!', 'success');
+          render();
+        };
+      }
+    }
+
+    // =========================================================================
+    // WINDOW ACTIONS
+    // =========================================================================
+    window.switchLoginTab = (tab) => { state.loginTab = tab; render(); };
+    window.appNav = (view) => {
+      if (state.activeView === 'user-exam' && view !== 'user-exam') {
+        showConfirmModal('Keluar dari Ujian?', 'Waktu ujian tetap berjalan. Yakin ingin meninggalkan ruang ujian?', () => {
+          stopExamTimer();
+          state.activeView = view;
+          render();
+        }, 'Ya, Keluar', 'bg-red-600 text-white');
+        return;
+      }
+      state.activeView = view;
+      render();
+    };
+    window.appLogout = handleLogout;
+    window.openExamPrep = (pkgId) => { state.selectedPackageId = pkgId; state.activeView = 'user-prep'; render(); };
+    window.confirmStartExam = (pkgId) => {
+      showConfirmModal('Mulai Ujian Sekarang?', 'Waktu akan berjalan otomatis setelah Anda menekan Ya, Mulai.', () => beginExam(pkgId), 'Ya, Mulai Ujian');
+    };
+    window.selectExamAnswer = (qId, letter) => { state.examAnswers[qId] = letter; render(); };
+    window.toggleDoubtful = (qId) => { state.examDoubtful[qId] = !state.examDoubtful[qId]; render(); };
+    window.jumpExamIndex = (idx) => {
+      if (idx >= 0 && idx < state.examQuestions.length) {
+        state.examIndex = idx;
+        render();
+      }
+    };
+    window.confirmFinishExam = () => {
+      showConfirmModal('Selesaikan Ujian?', 'Apakah Anda yakin ingin mengakhiri ujian dan melihat skor Anda?', finishExam, 'Ya, Selesai & Nilai');
+    };
+
+    window.toggleUserStatus = async (id) => {
+      const u = state.users.find(x => x.id === id);
+      if (!u) return;
+      const next = u.status === 'aktif' ? 'nonaktif' : 'aktif';
+      if (!IS_PREVIEW) await updateDoc(doc(fbDb, 'users', id), { status: next });
+      u.status = next;
+      showToast(`Status peserta diubah menjadi ${next}.`, 'info');
+      render();
+    };
+
+    window.deleteUser = (id) => {
+      showConfirmModal('Hapus Peserta?', 'Peserta yang dihapus tidak akan bisa login lagi.', async () => {
+        if (!IS_PREVIEW) await deleteDoc(doc(fbDb, 'users', id));
+        state.users = state.users.filter(x => x.id !== id);
+        showToast('Peserta berhasil dihapus.', 'success');
+        render();
+      }, 'Hapus', 'bg-red-600 text-white');
+    };
+
+    window.deletePackage = (id) => {
+      showConfirmModal('Hapus Paket?', 'Data paket ujian akan dihapus.', async () => {
+        if (!IS_PREVIEW) await deleteDoc(doc(fbDb, 'packages', id));
+        state.packages = state.packages.filter(x => x.id !== id);
+        showToast('Paket berhasil dihapus.', 'success');
+        render();
+      }, 'Hapus', 'bg-red-600 text-white');
+    };
+
+    window.managePkgQuestions = (id) => {
+      state.adminSelectedPackageId = id;
+      state.activeView = 'admin-questions';
+      render();
+    };
+
+    window.clearImportPreview = () => { state.importedPreviewQuestions = []; render(); };
+
+    window.saveImportedQuestions = async () => {
+      if (state.importedPreviewQuestions.length === 0) return;
+      for (const iq of state.importedPreviewQuestions) {
+        const { id, ...payload } = iq;
+        if (IS_PREVIEW) {
+          state.questions.push(iq);
+        } else {
+          const ref = await addDoc(collection(fbDb, 'questions'), payload);
+          state.questions.push({ id: ref.id, ...payload });
+        }
+      }
+      showToast(`${state.importedPreviewQuestions.length} soal berhasil disimpan!`, 'success');
+      state.importedPreviewQuestions = [];
+      render();
+    };
+
+    window.deleteQuestion = (id) => {
+      showConfirmModal('Hapus Soal?', 'Soal akan dihapus permanen dari paket.', async () => {
+        if (!IS_PREVIEW) await deleteDoc(doc(fbDb, 'questions', id));
+        state.questions = state.questions.filter(x => x.id !== id);
+        showToast('Soal dihapus.', 'success');
+        render();
+      }, 'Hapus', 'bg-red-600 text-white');
+    };
+
+    window.deleteStudyMaterial = (id) => {
+      showConfirmModal('Hapus PDF Bahan Belajar?', 'File PDF ini tidak akan lagi tampil di menu Bank Soal peserta.', async () => {
+        if (!IS_PREVIEW) await deleteDoc(doc(fbDb, 'studyMaterials', id));
+        state.studyMaterials = state.studyMaterials.filter(x => x.id !== id);
+        showToast('PDF bahan belajar dihapus.', 'success');
+        render();
+      }, 'Hapus', 'bg-red-600 text-white');
+    };
+
+    window.downloadQuestionTemplate = () => {
+      const tpl = `PANDUAN FORMAT IMPORT SOAL CAT CPNS (Word .docx / PDF .pdf)
+=============================================================
+Salin format di bawah ini ke Microsoft Word atau PDF sebelum di-import:
+
+[TWK] 1. Pancasila sebagai dasar negara Republik Indonesia secara resmi disahkan oleh PPKI pada tanggal...
+A. 1 Juni 1945
+B. 22 Juni 1945
+C. 17 Agustus 1945
+D. 18 Agustus 1945
+E. 29 Mei 1945
+Kunci: D
+Pembahasan: PPKI mengesahkan UUD 1945 beserta Pembukaannya yang memuat Pancasila pada tanggal 18 Agustus 1945.
+
+[TIU] 2. Jika 2x + 4 = 12, maka nilai x adalah...
+A. 2
+B. 3
+C. 4
+D. 5
+E. 6
+Kunci: C
+Pembahasan: 2x = 12 - 4 = 8, sehingga x = 4.
+
+[TKP] 3. Saat rekan kerja meminta bantuan ketika Anda sedang fokus menyelesaikan laporan mendesak, sikap Anda adalah...
+A. Langsung meninggalkan laporan untuk membantu rekan tersebut.
+B. Menolak dengan tegas karena sedang sibuk.
+C. Menyelesaikan bagian mendesak terlebih dahulu lalu membantu rekan atau mengarahkannya ke tim terkait.
+D. Menyarankan rekan meminta bantuan orang lain.
+E. Mengabaikan permintaan tersebut.
+Bobot: A=2, B=1, C=5, D=3, E=1
+Pembahasan: Pilihan C menunjukkan keseimbangan antara profesionalisme dan jejaring kerja.
+`;
+      const blob = new Blob([tpl], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'template-format-soal-cat-cpns.txt';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast('Template format soal berhasil diunduh!', 'success');
+    };
+
+    // Render awal
+    render();
+  </script>
+</body>
+</html>
